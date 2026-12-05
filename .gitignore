@@ -1,0 +1,61 @@
+# =============================================================================
+#  .gitignore — Python Research Project
+# =============================================================================
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+*.pycache
+
+# ── Virtual environments ──────────────────────────────────────────────────────
+venv/
+env/
+.env/
+.venv/
+ENV/
+
+# ── Distribution / packaging ──────────────────────────────────────────────────
+dist/
+build/
+*.egg-info/
+*.egg
+
+# ── Jupyter Notebooks ─────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── macOS system files ────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Icon?
+Thumbs.db
+
+# ── IDE and editor files ──────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.kiro/
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+Data/*_log.txt
+nohup.out
+
+# ── Large output plots (optional — remove these lines to track plots) ─────────
+# Data/*.png
+
+# ── Sensitive or generated data (optional — remove to track CSV results) ──────
+# Data/*.csv
+
+# ── OS generated ──────────────────────────────────────────────────────────────
+*.tmp
+*.bak
+*.backup

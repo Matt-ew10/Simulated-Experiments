@@ -1,5 +1,4 @@
 # =============================================================================
-#  Initial
 #  Conductor_simulate.py
 #  Conductor Rubric Assessment Simulation
 #

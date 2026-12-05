@@ -4,10 +4,12 @@
 #
 #  Context:
 #    - Same 10 virtual musicians and 5 conditions as the Violy assessment
-#    - P01–P05  : Beginner      (baseline proficiency 70–80)
-#    - P06–P10  : Intermediate  (baseline proficiency 81–95)
-#    - Baselines are REUSED from the Violy simulation (seed = 42)
-#      so rhythm and pitch ability are consistent across both studies
+#    - P01–P05  : Beginner      (rubric baseline 1.0–1.9)
+#    - P06–P10  : Intermediate  (rubric baseline 2.0–3.0)
+#    - Baselines are drawn DIRECTLY on the 1–3 rubric scale (uniform draw,
+#      seed = 42). They are NOT converted from the Violy 0–100 baselines.
+#      (Previous version reused Violy baselines 70–95 via a linear map;
+#       a backup is saved as Conductor_simulated_experiment_BACKUP_violy_baselines.py)
 #    - Three rubric categories assessed per cell:
 #        1. Rhythm Accuracy   (1–3)
 #        2. Pitch Accuracy    (1–3)
@@ -15,8 +17,8 @@
 #    - Rubric scale:  1 = Needs Improvement
 #                     2 = Meets Expectation
 #                     3 = Exceeds Expectation
-#    - Rubric scores are derived by mapping the 0–100 violy baseline
-#      onto the 1–3 scale, then adding small random noise (Normal, SD=0.3)
+#    - Each rubric score = rubric baseline + random noise (Normal, mean 0,
+#      SD = 0.6), rounded to the nearest integer and clamped to [1, 3]
 #    - No systematic adaptation effects — every condition draws
 #      independently from the same baseline (no order/learning effect)
 #    - Fixed random seed of 42 for full reproducibility
@@ -45,9 +47,11 @@ NOISE_SD   : float = 0.6
 RUBRIC_MIN : int   = 1    # lowest rubric score (Needs Improvement)
 RUBRIC_MAX : int   = 3    # highest rubric score (Exceeds Expectation)
 
-# Proficiency ranges — identical to violy_simulate.py so baselines match
-BEGINNER_RANGE     : tuple = (70, 80)   # P01–P05
-INTERMEDIATE_RANGE : tuple = (81, 95)   # P06–P10
+# Rubric baseline ranges (hypothetical assumptions, on the 1–3 rubric scale)
+# Beginners sit in the lower part of the scale, intermediates in the upper part.
+# The ranges do not overlap, so every beginner baseline < every intermediate one.
+BEGINNER_RANGE     : tuple = (1.0, 1.9)   # P01–P05
+INTERMEDIATE_RANGE : tuple = (2.0, 3.0)   # P06–P10
 
 # Lists
 participants : list = [f'P{i:02d}' for i in range(1, 11)]
@@ -89,16 +93,17 @@ def assign_baselines(participants    : list,
                      intermediate_range : tuple,
                      rng             : np.random.Generator) -> dict:
     """
-    Assign one fixed baseline proficiency per participant.
-    Uses the same seed and ranges as violy_simulate.py so the
-    underlying ability of each musician is identical across both studies.
+    Assign one fixed rubric-scale baseline per participant.
+    Beginners draw uniformly from beginner_range (1.0–1.9) and
+    intermediates from intermediate_range (2.0–3.0). The value is
+    rounded to 2 decimals and stays fixed across all five conditions.
 
-    Returns dict {participant_id: baseline_int}
+    Returns dict {participant_id: baseline_float}
     """
     baselines : dict = {}
     for i, pid in enumerate(participants):              # LOOP — one per participant
         low, high = beginner_range if i < 5 else intermediate_range
-        baselines[pid] = int(rng.integers(low, high + 1))  # random int in range
+        baselines[pid] = round(float(rng.uniform(low, high)), 2)  # uniform draw
     return baselines
 
 
@@ -107,19 +112,18 @@ def generate_rubric_score(baseline   : int,
                            noise_sd   : float,
                            rng        : np.random.Generator) -> int:
     """
-    Convert a 0–100 baseline into a 1–3 rubric score.
+    Generate one 1–3 rubric score from a rubric-scale baseline.
 
     Steps:
-      1. Map baseline (0–100) → rubric scale (1–3) using map_to_rubric lambda
-      2. Add Normal noise (mean=0, SD=0.3) — small variation, no drift
+      1. Start from the participant's rubric baseline (already on 1–3 scale)
+      2. Add Normal noise (mean=0, SD=0.6) — no drift
       3. Clamp and round to nearest integer in [1, 3]
 
     No condition-index adjustment → no adaptation effect.
     Returns an integer: 1, 2, or 3.
     """
-    rubric_base = map_to_rubric(baseline)               # lambda: 0–100 → 1–3
-    noise       = rng.normal(noise_mean, noise_sd)      # random variation
-    return clamp_rubric(rubric_base + noise)            # lambda: clamp to [1,3]
+    noise = rng.normal(noise_mean, noise_sd)            # random variation
+    return clamp_rubric(baseline + noise)               # lambda: round + clamp to [1,3]
 
 
 def simulate_conductor(participants : list,
@@ -297,15 +301,13 @@ composite_df = pd.DataFrame(composite_data, index=participants)
 
 # ── PRINT: Baselines ──────────────────────────────────────────────────────────
 print("\n" + "=" * 60)
-print("  CONDUCTOR ASSESSMENT — PARTICIPANT BASELINES")
-print("  (Reused from Violy simulation, seed = 42)")
+print("  CONDUCTOR ASSESSMENT — PARTICIPANT RUBRIC BASELINES")
+print("  (Drawn on the 1–3 rubric scale, seed = 42)")
 print("=" * 60)
-print(f"  {'Participant':<14} {'Level':<14} {'Baseline':>8}  {'Mapped Rubric':>14}")
+print(f"  {'Participant':<14} {'Level':<14} {'Rubric Baseline':>16}")
 print("-" * 60)
 for i, pid in enumerate(participants):                 # LOOP
-    base        = baselines[pid]
-    mapped      = round(map_to_rubric(base), 2)        # lambda: show mapped value
-    print(f"  {pid:<14} {skill_levels[i]:<14} {base:>8}  {mapped:>14.2f}")
+    print(f"  {pid:<14} {skill_levels[i]:<14} {baselines[pid]:>16.2f}")
 
 # ── PRINT: Detailed per-participant scores ────────────────────────────────────
 print_detailed_scores(

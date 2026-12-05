@@ -1,10 +1,9 @@
 # =============================================================================
 #  Friedman Test Project for Rubric.py
-#  Runs the Friedman Test on Conductor.csv data for:
-#    1. Each individual rubric category (Rhythm, Pitch, Tempo)
-#    2. Composite score (mean of all three categories)
+#  Runs the Friedman Test on Conductor.csv data separately for each
+#  rubric category: Rhythm, Pitch, and Tempo (three tests).
 #  After the Friedman tests, applies Holm correction across the
-#  four p-values to control family-wise error rate.
+#  three p-values to control family-wise error rate.
 #  Wilcoxon post-hoc tests run only for categories that remain
 #  significant AFTER Holm correction.
 #
@@ -81,23 +80,6 @@ def build_category_df(df         : pd.DataFrame,
         col          = f'{category}_{cond}'  # str — e.g. 'Rhythm_Standard'
         cat_data[cond] = list(df[col])       # list — scores for this column
     return pd.DataFrame(cat_data, index=df['Participant'])
-
-
-def build_composite_df(df         : pd.DataFrame,
-                       conditions : list) -> pd.DataFrame:
-    """
-    Compute composite rubric score per participant per condition.
-    Composite = mean of Rhythm + Pitch + Tempo scores, rounded to 2dp.
-    Returns a DataFrame indexed by Participant.
-    """
-    comp_data : dict = {}
-    for cond in conditions:                  # LOOP — conditions
-        comp_data[cond] = list(
-            ((df[f'Rhythm_{cond}'] +
-              df[f'Pitch_{cond}']  +
-              df[f'Tempo_{cond}']) / 3).round(2)
-        )
-    return pd.DataFrame(comp_data, index=df['Participant'])
 
 
 def run_friedman(data_df    : pd.DataFrame,
@@ -189,23 +171,21 @@ df : pd.DataFrame = load_data(FILE_PATH)
 print_subheader("Raw Rubric Scores (from Conductor.csv)")
 print(df.to_string(index=False))             # .to_string() — DataFrame method
 
-# Step 3 — Build DataFrames for each category and composite
+# Step 3 — Build a DataFrame for each rubric category
 rhythm_df    : pd.DataFrame = build_category_df(df, 'Rhythm', conditions)
 pitch_df     : pd.DataFrame = build_category_df(df, 'Pitch',  conditions)
 tempo_df     : pd.DataFrame = build_category_df(df, 'Tempo',  conditions)
-comp_df      : pd.DataFrame = build_composite_df(df, conditions)
 
 # Print each score table
 print_score_table(rhythm_df, conditions, "Rhythm Accuracy Scores")
 print_score_table(pitch_df,  conditions, "Pitch Accuracy Scores")
 print_score_table(tempo_df,  conditions, "Tempo Stability Scores")
-print_score_table(comp_df,   conditions, "Composite Scores  (Mean of Rhythm + Pitch + Tempo)")
 
 # =============================================================================
-# Step 4 — Run Friedman Test for each category and composite
+# Step 4 — Run Friedman Test for each rubric category
 # =============================================================================
 
-print_header("FRIEDMAN TEST RESULTS — ALL CATEGORIES")
+print_header("FRIEDMAN TEST RESULTS — RHYTHM, PITCH, TEMPO")
 
 # Store results in a list of dicts for the summary
 friedman_results : list = []
@@ -214,8 +194,7 @@ friedman_results : list = []
 test_sets : dict = {
     'Rhythm Accuracy'   : rhythm_df,
     'Pitch Accuracy'    : pitch_df,
-    'Tempo Stability'   : tempo_df,
-    'Composite Score'   : comp_df
+    'Tempo Stability'   : tempo_df
 }
 
 # LOOP — run Friedman Test for each category
@@ -240,10 +219,10 @@ for r in friedman_results:                           # LOOP — print summary ro
           f"{r['p_val']:>10.4f} {'Yes *' if r['sig'] else 'No':>14}")
 
 # =============================================================================
-# Step 6 — Apply Holm correction across the four Friedman p-values
+# Step 6 — Apply Holm correction across the three Friedman p-values
 # =============================================================================
 
-print_subheader("Holm-Bonferroni Correction (applied across 4 Friedman p-values)")
+print_subheader(f"Holm-Bonferroni Correction (applied across {len(friedman_results)} Friedman p-values)")
 print("  Procedure: sort p-values smallest to largest, compare each to")
 print(f"  alpha / (m - k + 1) where m = {len(friedman_results)} tests.")
 print(f"  Stop at first non-significant result — all remaining are NS.\n")

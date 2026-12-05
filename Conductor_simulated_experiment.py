@@ -22,7 +22,6 @@
 #    - No systematic adaptation effects — every condition draws
 #      independently from the same baseline (no order/learning effect)
 #    - Fixed random seed of 42 for full reproducibility
-#    - Composite rubric score = mean of the three rubric categories
 #    - Results saved to Data/Conductor.csv
 # =============================================================================
 
@@ -231,16 +230,14 @@ def print_detailed_scores(participants : list,
         baseline = baselines[pid]
         print(f"\n  Participant : {pid}  |  Level : {level}  |  Baseline : {baseline}")
         print(f"  {thin_line}")
-        print(f"  {'Condition':<12} {'Rhythm':>8} {'Pitch':>8} {'Tempo':>8}  {'Composite':>10}")
+        print(f"  {'Condition':<12} {'Rhythm':>8} {'Pitch':>8} {'Tempo':>8}")
         print(f"  {thin_line}")
 
         for cond in conditions:                        # LOOP — conditions
             r   = rhythm_df.loc[pid, cond]
             p   = pitch_df.loc[pid, cond]
             t   = tempo_df.loc[pid, cond]
-            # Composite = mean of three rubric scores, rounded to 1 decimal
-            comp = round((r + p + t) / 3, 1)
-            print(f"  {cond:<12} {r:>8} {p:>8} {t:>8}  {comp:>10.1f}")
+            print(f"  {cond:<12} {r:>8} {p:>8} {t:>8}")
 
     print(f"\n{border}\n")
 
@@ -287,18 +284,6 @@ rhythm_df, pitch_df, tempo_df = simulate_conductor(
     participants, conditions, baselines, NOISE_MEAN, NOISE_SD, rng
 )
 
-# Step 3 — Compute composite rubric score DataFrame
-# Composite = mean of Rhythm + Pitch + Tempo per cell, rounded to 1 decimal
-composite_data : dict = {}
-for cond in conditions:                                # LOOP — conditions
-    composite_data[cond] = [
-        round((rhythm_df.loc[pid, cond] +
-               pitch_df.loc[pid, cond] +
-               tempo_df.loc[pid, cond]) / 3, 1)
-        for pid in participants                        # list comprehension
-    ]
-composite_df = pd.DataFrame(composite_data, index=participants)
-
 # ── PRINT: Baselines ──────────────────────────────────────────────────────────
 print("\n" + "=" * 60)
 print("  CONDUCTOR ASSESSMENT — PARTICIPANT RUBRIC BASELINES")
@@ -340,15 +325,6 @@ print_grid_table(
     conditions   = conditions,
     skill_levels = skill_levels,
     data_df      = tempo_df
-)
-
-# ── PRINT: Composite rubric score grid table ──────────────────────────────────
-print_grid_table(
-    title        = 'COMPOSITE RUBRIC SCORE  (Mean of Rhythm + Pitch + Tempo)',
-    participants = participants,
-    conditions   = conditions,
-    skill_levels = skill_levels,
-    data_df      = composite_df
 )
 
 # ── SAVE CSV ──────────────────────────────────────────────────────────────────

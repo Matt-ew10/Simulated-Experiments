@@ -4,7 +4,8 @@
 #  Friedman Test on Conductor rubric data.
 #  Runs automatically from Friedman Test Project for Rubric.py when
 #  p < 0.05, or can be run standalone.
-#  Tests are run separately for each significant category and composite.
+#  Tests are run separately for each significant category
+#  (Rhythm, Pitch, Tempo).
 #
 #  Python concepts: Variables, Loops, Printing, Lambda Functions,
 #                   Libraries (SciPy & Pandas), Data Types, Lists,
@@ -65,22 +66,6 @@ def build_category_df(df         : pd.DataFrame,
     return pd.DataFrame(cat_data, index=df['Participant'])
 
 
-def build_composite_df(df         : pd.DataFrame,
-                       conditions : list) -> pd.DataFrame:
-    """
-    Compute composite score = mean of Rhythm + Pitch + Tempo per cell.
-    Returns a DataFrame indexed by Participant.
-    """
-    comp_data : dict = {}
-    for cond in conditions:            # LOOP — conditions
-        comp_data[cond] = list(
-            ((df[f'Rhythm_{cond}'] +
-              df[f'Pitch_{cond}']  +
-              df[f'Tempo_{cond}']) / 3).round(2)
-        )
-    return pd.DataFrame(comp_data, index=df['Participant'])
-
-
 def run_wilcoxon_tests(data_df    : pd.DataFrame,
                        conditions : list) -> list:
     """
@@ -135,10 +120,9 @@ def print_wilcoxon_results(results    : list,
 # =============================================================================
 
 # If called from Friedman Test Project for Rubric.py via exec(),
-# rhythm_df, pitch_df, tempo_df, comp_df, and sig_categories
+# rhythm_df, pitch_df, tempo_df, and sig_categories
 # are already in scope. If run standalone, build them fresh.
 try:
-    comp_df
     rhythm_df
     pitch_df
     tempo_df
@@ -148,10 +132,9 @@ except NameError:
     rhythm_df    = build_category_df(_df, 'Rhythm', conditions)
     pitch_df     = build_category_df(_df, 'Pitch',  conditions)
     tempo_df     = build_category_df(_df, 'Tempo',  conditions)
-    comp_df      = build_composite_df(_df, conditions)
     # Run Wilcoxon for all categories when standalone
     sig_categories : list = ['Rhythm Accuracy', 'Pitch Accuracy',
-                              'Tempo Stability', 'Composite Score']
+                              'Tempo Stability']
 
 print_header("CONDUCTOR RUBRIC — PAIRWISE WILCOXON SIGNED-RANK TESTS")
 
@@ -159,8 +142,7 @@ print_header("CONDUCTOR RUBRIC — PAIRWISE WILCOXON SIGNED-RANK TESTS")
 data_map : dict = {
     'Rhythm Accuracy' : rhythm_df,
     'Pitch Accuracy'  : pitch_df,
-    'Tempo Stability' : tempo_df,
-    'Composite Score' : comp_df
+    'Tempo Stability' : tempo_df
 }
 
 # Overall significant pairs collector

@@ -5,19 +5,18 @@
 #  Purpose:
 #    Assess how sensitive the Friedman Test is to hypothetical adaptation
 #    effects and noise levels in the Conductor rubric assessment model,
-#    separately for Rhythm, Pitch, Tempo, and Composite.
+#    separately for Rhythm, Pitch, and Tempo.
 #
-#    After running the four Friedman tests per simulation, Holm-Bonferroni
-#    correction is applied across the four p-values within each run.
+#    After running the three Friedman tests per simulation, Holm-Bonferroni
+#    correction is applied across the three p-values within each run.
 #    Rejection rates are reported both BEFORE and AFTER Holm correction.
 #
 #  Experiment context (mirrors Conductor_simulated experiment (Kiro).py):
-#    - 10 virtual musicians: P01–P05 Beginner  (baseline 70–80)
-#                            P06–P10 Intermediate (baseline 81–95)
+#    - 10 virtual musicians: P01–P05 Beginner  (rubric baseline 1.0–1.9)
+#                            P06–P10 Intermediate (rubric baseline 2.0–3.0)
 #    - 5 conditions: Standard, Digital, Contrast, Layout, Color
 #    - 3 rubric categories: Rhythm, Pitch, Tempo (each scored 1–3)
-#    - Baselines mapped: rubric_base = 1 + (baseline / 100) * 2
-#    - Composite = mean of Rhythm + Pitch + Tempo per cell
+#    - Baselines drawn directly on the 1–3 rubric scale (no 0–100 mapping)
 #    - Noise drawn from Normal(0, noise_sd), clamped to [1, 3]
 #
 #  Monte Carlo parameters:
@@ -27,17 +26,17 @@
 #    - Simulation runs    : 1,000 per parameter combination
 #
 #  Holm correction:
-#    Within each simulation run, the four Friedman p-values
-#    (Rhythm, Pitch, Tempo, Composite) are corrected together using
-#    the Holm-Bonferroni step-down method (m = 4 tests).
+#    Within each simulation run, the three Friedman p-values
+#    (Rhythm, Pitch, Tempo) are corrected together using
+#    the Holm-Bonferroni step-down method (m = 3 tests).
 #    Rejection rates after Holm = proportion of runs where the
 #    Holm-corrected result was still significant.
 #
 #  Output:
 #    - Terminal: before and after Holm correction per category
 #    - Data/monte_carlo_conductor_results.csv
-#    - Data/monte_carlo_conductor_plot.png  (4-panel line graph,
-#      solid lines = raw, dashed lines = after Holm)
+#    - Data/monte_carlo_conductor_plot.png  (3-panel line graph:
+#      Rhythm, Pitch, Tempo; Holm-corrected rates only)
 #
 #  NOTE: This file does NOT modify any existing datasets or analysis files.
 # =============================================================================
@@ -72,15 +71,15 @@ adaptation_effects : list = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 noise_sds : list = [0.3, 0.6, 0.9, 1.2]
 
 # Proficiency ranges — identical to both Violy and Conductor simulations
-BEGINNER_RANGE     : tuple = (70, 80)    # P01–P05
-INTERMEDIATE_RANGE : tuple = (81, 95)    # P06–P10
+BEGINNER_RANGE     : tuple = (1.0, 1.9)  # P01–P05  (rubric scale)
+INTERMEDIATE_RANGE : tuple = (2.0, 3.0)  # P06–P10  (rubric scale)
 
 RUBRIC_MIN : float = 1.0    # minimum rubric score
 RUBRIC_MAX : float = 3.0    # maximum rubric score
 
 conditions         : list = ['Standard', 'Digital', 'Contrast', 'Layout', 'Color']
 adapted_conditions : list = ['Digital', 'Contrast', 'Layout', 'Color']  # receive effect
-categories_list    : list = ['Rhythm', 'Pitch', 'Tempo', 'Composite']
+categories_list    : list = ['Rhythm', 'Pitch', 'Tempo']
 
 # Output files — do NOT overwrite existing files
 CSV_PATH  : str = 'Data/monte_carlo_conductor_results.csv'
@@ -111,14 +110,15 @@ def assign_baselines(rng                : np.random.Generator,
                      beginner_range     : tuple,
                      intermediate_range : tuple) -> list:
     """
-    Assign one fixed baseline proficiency per participant.
-    First 5 = Beginners (70–80), last 5 = Intermediates (81–95).
-    Returns a list of 10 integer baselines.
+    Assign one fixed rubric-scale baseline per participant.
+    First half = Beginners (1.0–1.9), second half = Intermediates (2.0–3.0).
+    Drawn uniformly on the 1–3 rubric scale, as in
+    Conductor_simulated_experiment.py. Returns a list of float baselines.
     """
     baselines : list = []
     for i in range(n_participants):                    # LOOP — participants
         low, high = beginner_range if i < n_participants // 2 else intermediate_range
-        baselines.append(int(rng.integers(low, high + 1)))
+        baselines.append(round(float(rng.uniform(low, high)), 2))
     return baselines
 
 
@@ -127,29 +127,26 @@ def generate_rubric_scores(baseline   : int,
                             adaptation: float,
                             rng       : np.random.Generator) -> dict:
     """
-    Generate Rhythm, Pitch, Tempo, and Composite scores for one participant
+    Generate Rhythm, Pitch, and Tempo scores for one participant
     in one condition.
 
-    Why: We need all four values per cell so we can run separate Friedman
+    Why: We need all three values per cell so we can run separate Friedman
     tests per category and apply Holm correction across them in each run.
 
     Steps:
-      1. Map baseline (0–100) → rubric_base (1–3)
+      1. The baseline is already on the 1–3 rubric scale (no conversion)
       2. Draw Rhythm, Pitch, Tempo independently:
-         score = clamp(rubric_base + Normal(0, noise_sd) + adaptation)
-      3. Composite = mean of three, clamped to [1, 3]
+         score = clamp(baseline + Normal(0, noise_sd) + adaptation)
 
-    Returns dict: {'Rhythm': v, 'Pitch': v, 'Tempo': v, 'Composite': v}
+    Returns dict: {'Rhythm': v, 'Pitch': v, 'Tempo': v}
     """
-    base   : float = map_to_rubric(baseline)           # lambda
+    base   : float = baseline                          # already on rubric scale
 
-    rhythm    = clamp_rubric(base + rng.normal(0, noise_sd) + adaptation)
-    pitch     = clamp_rubric(base + rng.normal(0, noise_sd) + adaptation)
-    tempo     = clamp_rubric(base + rng.normal(0, noise_sd) + adaptation)
-    composite = clamp_rubric((rhythm + pitch + tempo) / 3)
+    rhythm = clamp_rubric(base + rng.normal(0, noise_sd) + adaptation)
+    pitch  = clamp_rubric(base + rng.normal(0, noise_sd) + adaptation)
+    tempo  = clamp_rubric(base + rng.normal(0, noise_sd) + adaptation)
 
-    return {'Rhythm': rhythm, 'Pitch': pitch,
-            'Tempo': tempo,   'Composite': composite}
+    return {'Rhythm': rhythm, 'Pitch': pitch, 'Tempo': tempo}
 
 
 def run_one_simulation(baselines   : list,
@@ -160,13 +157,13 @@ def run_one_simulation(baselines   : list,
                        rng         : np.random.Generator) -> dict:
     """
     Run one simulation and return raw and Holm-corrected significance
-    for each of the four categories.
+    for each of the three categories.
 
-    Why: Running four Friedman tests per simulation inflates the
-    family-wise error rate. Holm correction is applied across the four
+    Why: Running three Friedman tests per simulation inflates the
+    family-wise error rate. Holm correction is applied across the three
     p-values within each run to control that inflation.
 
-    Holm procedure (m = 4 tests):
+    Holm procedure (m = 3 tests):
       Sort p-values smallest → largest.
       Rank k threshold = alpha / (m - k + 1).
       Step down: once a test fails, all remaining are non-significant.
@@ -267,7 +264,7 @@ rng = np.random.default_rng(SEED)
 
 print("=" * 72)
 print("  MONTE CARLO — CONDUCTOR RUBRIC  (with Holm Correction)")
-print("  Categories: Rhythm, Pitch, Tempo, Composite")
+print("  Categories: Rhythm, Pitch, Tempo")
 print("=" * 72)
 print(f"  Seed            : {SEED}")
 print(f"  Runs per combo  : {N_RUNS}")
@@ -276,8 +273,8 @@ print(f"  Rubric scale    : 1 = Needs Improvement → 3 = Exceeds Expectation")
 print(f"  Adaptation effs : {adaptation_effects}  (rubric points)")
 print(f"  Noise SDs       : {noise_sds}  (rubric points)")
 print(f"  Alpha           : {ALPHA}")
-print(f"  Total Friedman  : {len(adaptation_effects)*len(noise_sds)*N_RUNS*4:,}")
-print(f"  Holm tests/run  : 4  (Rhythm, Pitch, Tempo, Composite)")
+print(f"  Total Friedman  : {len(adaptation_effects)*len(noise_sds)*N_RUNS*len(categories_list):,}")
+print(f"  Holm tests/run  : {len(categories_list)}  (Rhythm, Pitch, Tempo)")
 print("=" * 72)
 print("\n  Running simulations...\n")
 
@@ -383,63 +380,48 @@ results_df.to_csv(CSV_PATH, index=False)
 print(f"  Results saved → {CSV_PATH}")
 
 # =============================================================================
-# STEP 9 — 4-PANEL LINE GRAPH
-# One subplot per category. Each subplot shows two sets of lines:
-#   Solid lines   = raw rejection rates (before Holm)
-#   Dashed lines  = Holm-corrected rejection rates (after Holm)
-# Four line colours = four noise SD levels.
+# STEP 9 — 3-PANEL LINE GRAPH (Holm-corrected only)
+# One subplot per rubric category: Rhythm, Pitch, Tempo.
+# Each line is the Holm-corrected rejection rate for one noise SD level.
+# The composite score and the raw (uncorrected) rates are not plotted;
+# both are still saved in the CSV.
 # =============================================================================
 
-fig, axes = plt.subplots(2, 2, figsize=(14, 10), sharex=True, sharey=True)
+plot_categories : list = ['Rhythm', 'Pitch', 'Tempo']   # composite omitted
+
+fig, axes = plt.subplots(1, 3, figsize=(16, 6), sharex=True, sharey=True)
 fig.suptitle(
     'Monte Carlo Sensitivity Analysis — Conductor Rubric Model\n'
-    'Friedman Test per Category  (solid = raw, dashed = Holm-corrected)',
+    'Friedman Test with Holm Correction  (Rhythm, Pitch, Tempo)',
     fontsize=13, fontweight='bold'
 )
 
-colors      : list = ['steelblue', 'darkorange', 'green', 'crimson']
-markers     : list = ['o', 's', '^', 'D']
-axes_flat   : list = [axes[0,0], axes[0,1], axes[1,0], axes[1,1]]
+colors  : list = ['steelblue', 'darkorange', 'green', 'crimson']
+markers : list = ['o', 's', '^', 'D']
 
-for ax, cat in zip(axes_flat, categories_list):        # LOOP — subplots
+for ax, cat in zip(axes, plot_categories):             # LOOP — subplots
     cat_df = results_df[results_df['Category'] == cat]
 
-    for i, sd in enumerate(noise_sds):                 # LOOP — one colour per SD
+    for i, sd in enumerate(noise_sds):                 # LOOP — one line per SD
         subset = cat_df[cat_df['Noise_SD'] == sd]
-
-        # Solid line = raw rejection rate
-        ax.plot(subset['Adaptation_Effect'], subset['RawRejection_%'],
-                f'-{markers[i]}', color=colors[i],
-                label=f'SD={sd} raw', linewidth=2, markersize=6)
-
-        # Dashed line = Holm-corrected rejection rate
         ax.plot(subset['Adaptation_Effect'], subset['HolmRejection_%'],
-                f'--{markers[i]}', color=colors[i],
-                label=f'SD={sd} Holm', linewidth=1.5, markersize=5, alpha=0.7)
+                f'-{markers[i]}', color=colors[i],
+                label=f'SD = {sd}', linewidth=2, markersize=7)
 
     # Reference line at alpha = 5%
-    ax.axhline(y=5, color='black', linestyle=':', linewidth=1.2, label='α = 5%')
+    ax.axhline(y=5, color='black', linestyle='--', linewidth=1.2, label='α = 5%')
 
-    title_map = {'Composite': 'Composite Score'}
-    ax.set_title(title_map.get(cat, f'{cat} Accuracy'),
-                 fontsize=11, fontweight='bold')
+    ax.set_title(f'{cat} Accuracy' if cat != 'Tempo' else 'Tempo Stability',
+                 fontsize=12, fontweight='bold')
     ax.set_xticks(adaptation_effects)
     ax.set_ylim(0, 105)
-    ax.grid(True, alpha=0.35)
+    ax.grid(True, alpha=0.4)
+    ax.legend(title='Noise SD', fontsize=9)
+    ax.set_xlabel('Adaptation Effect (rubric points)', fontsize=11)
 
-    # Compact legend — only show SD labels once per panel
-    handles, labels = ax.get_legend_handles_labels()
-    ax.legend(handles, labels, fontsize=7, ncol=2, title='SD / correction')
+axes[0].set_ylabel('Rejection Rate — After Holm (%)', fontsize=11)
 
-# Shared axis labels
-fig.text(0.5, 0.02,
-         'Hypothetical Adaptation Effect (rubric points)',
-         ha='center', fontsize=12)
-fig.text(0.02, 0.5,
-         'Rejection Rate (%)',
-         va='center', rotation='vertical', fontsize=12)
-
-plt.tight_layout(rect=[0.04, 0.04, 1, 1])
+plt.tight_layout()
 plt.savefig(PLOT_PATH, dpi=150, bbox_inches='tight')
 print(f"  Plot saved    → {PLOT_PATH}")
 

@@ -7,9 +7,7 @@
 #    - P01–P05  : Beginner      (rubric baseline 1.0–1.9)
 #    - P06–P10  : Intermediate  (rubric baseline 2.0–3.0)
 #    - Baselines are drawn DIRECTLY on the 1–3 rubric scale (uniform draw,
-#      seed = 42). They are NOT converted from the Violy 0–100 baselines.
-#      (Previous version reused Violy baselines 70–95 via a linear map;
-#       a backup is saved as Conductor_simulated_experiment_BACKUP_violy_baselines.py)
+#      seed = 42). 
 #    - Three rubric categories assessed per cell:
 #        1. Rhythm Accuracy   (1–3)
 #        2. Pitch Accuracy    (1–3)
